@@ -1,0 +1,12 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bình chọn văn nghệ TCL</title><link rel="stylesheet" href="/style.css"></head>
+<body><header class="top"><div class="brand">TCL VIETNAM · YEAR END PARTY</div><span id="status" class="status closed">ĐANG ĐÓNG</span></header>
+<main class="wrap"><h1>Bình chọn tiết mục văn nghệ</h1><p class="muted">Chọn một đội bạn yêu thích rồi nhấn “Gửi bình chọn”. Bạn có thể bình chọn nhiều lần.</p><div id="message"></div><section id="teams" class="grid"></section></main>
+<script src="/socket.io/socket.io.js"></script><script>
+let current={votingOpen:false,teams:[]};const $=s=>document.querySelector(s);
+function msg(text,kind="notice"){$("#message").innerHTML=`<div class="notice ${kind}">${text}</div>`}
+function render(){const s=$("#status");s.textContent=current.votingOpen?"ĐANG MỞ BÌNH CHỌN":"ĐANG ĐÓNG";s.className="status "+(current.votingOpen?"open":"closed");
+$("#teams").innerHTML=current.teams.map(t=>`<article class="card"><div class="teamno">ĐỘI ${String(t.id).padStart(2,"0")}</div><div class="teamname">${esc(t.name)}</div><div class="performance">${esc(t.performance||"")}</div><p class="muted">${esc(t.department||"")}</p><button class="primary" ${current.votingOpen?"":"disabled"} onclick="vote(${t.id})">Bình chọn đội này</button></article>`).join("")}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function vote(id){try{const r=await fetch("/api/vote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({teamId:id})});const d=await r.json();if(!r.ok)throw Error(d.error||"Không gửi được phiếu");msg(d.message,"success")}catch(e){msg(e.message,"error")}}
+fetch("/api/state").then(r=>r.json()).then(s=>{current=s;render()});const socket=io();socket.on("state",s=>{current=s;render()});
+</script></body></html>

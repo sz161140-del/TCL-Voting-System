@@ -1,0 +1,22 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quản trị bình chọn TCL</title><link rel="stylesheet" href="/style.css"></head>
+<body><header class="top"><div class="brand">TCL · TRANG QUẢN TRỊ</div><a href="/led.html" style="color:white">Mở màn hình LED ↗</a></header>
+<main class="wrap"><h1>Quản lý bình chọn</h1><p class="muted">Chỉnh sửa 8 đội, tạo QR công khai, điều khiển bình chọn và theo dõi số phiếu.</p>
+<section class="card"><label>Mật khẩu quản trị</label><input id="password" type="password" placeholder="Nhập mật khẩu quản trị"><div class="actions"><button class="secondary" onclick="loadState()">Tải dữ liệu</button><button class="primary" onclick="saveTeams()">Lưu thông tin 8 đội</button></div><div id="msg"></div></section>
+<section class="card" style="margin-top:16px"><h2>Thông tin các đội</h2><div id="editor"></div></section>
+<section class="card" style="margin-top:16px"><h2>Điều khiển chương trình</h2><div class="actions"><button class="primary" onclick="control('open')">Mở bình chọn</button><button class="secondary" onclick="control('close')">Đóng bình chọn</button><button class="danger" onclick="resetVotes()">Đặt lại phiếu</button></div><p id="summary" class="muted"></p></section>
+<section class="card" style="margin-top:16px"><h2>Mã QR bình chọn</h2><p class="muted">Đưa QR này lên LED để khán giả quét bằng WeChat. QR dùng địa chỉ website sau khi bạn triển khai lên hosting.</p><div id="qrcode"></div><p id="voteurl"></p><button class="secondary" onclick="copyUrl()">Sao chép đường dẫn</button></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script src="/socket.io/socket.io.js"></script><script>
+let state;const $=s=>document.querySelector(s);const pass=()=>$("#password").value;
+function say(t,ok=true){$("#msg").innerHTML=`<div class="notice ${ok?"success":"error"}">${t}</div>`}
+function headers(){return {"Content-Type":"application/json","x-admin-password":pass()}}
+function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function loadState(){const r=await fetch("/api/state");state=await r.json();$("#editor").innerHTML=state.teams.map(t=>`<div class="card" style="margin:10px 0"><b>ĐỘI ${String(t.id).padStart(2,"0")}</b><div class="adminrow"><div><label>Tên đội</label><input id="n${t.id}" value="${esc(t.name)}"></div><div><label>Tên tiết mục</label><input id="p${t.id}" value="${esc(t.performance)}"></div><div><label>Bộ phận</label><input id="d${t.id}" value="${esc(t.department)}"></div></div></div>`).join("");summary();makeQR()}
+async function saveTeams(){if(!state)return;const teams=state.teams.map(t=>({id:t.id,name:$("#n"+t.id).value,performance:$("#p"+t.id).value,department:$("#d"+t.id).value}));const r=await fetch("/api/admin/teams",{method:"POST",headers:headers(),body:JSON.stringify({teams})});const d=await r.json();say(r.ok?"Đã lưu thông tin 8 đội.":d.error,r.ok);if(r.ok)loadState()}
+async function control(action){const r=await fetch("/api/admin/control",{method:"POST",headers:headers(),body:JSON.stringify({action})});const d=await r.json();say(r.ok?"Đã thực hiện thao tác.":d.error,r.ok);if(r.ok){state=d.state;summary()}}
+function resetVotes(){if(confirm("Xác nhận xóa toàn bộ phiếu? Bình chọn sẽ được đóng."))control("reset")}
+function summary(){if(state)$("#summary").textContent=`Trạng thái: ${state.votingOpen?"ĐANG MỞ":"ĐANG ĐÓNG"} · Tổng phiếu: ${state.totalVotes}`;}
+function makeQR(){const url=location.origin+"/";$("#voteurl").textContent=url;$("#qrcode").innerHTML="";if(window.QRCode)new QRCode($("#qrcode"),{text:url,width:220,height:220});}
+function copyUrl(){navigator.clipboard?.writeText(location.origin+"/");say("Đã sao chép đường dẫn bình chọn.")}
+loadState();const socket=io();socket.on("state",s=>{state=s;summary()});
+</script></body></html>
